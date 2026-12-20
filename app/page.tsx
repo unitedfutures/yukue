@@ -4,6 +4,12 @@ import { useState, useMemo } from "react";
 import { budgetData, BudgetItem, BudgetYear, formatAmount } from "@/data/budget";
 import { settlementData, hasSettlement } from "@/data/settlement";
 import { revenueData, getRevenueYear } from "@/data/revenue";
+import {
+  getSpecialYear,
+  SPECIAL_LATEST_YEAR,
+  specialNet,
+  specialNetSpendingBreakdown,
+} from "@/data/special-account";
 import { recipientGroups, hasRecipients } from "@/data/recipients";
 import {
   getPrevYearAmounts,
@@ -26,6 +32,7 @@ import { ArrowLeft, ExternalLink, FileText, Clock, List, Info, Calculator, Trend
 
 type DataMode = "budget" | "settlement";
 type SideMode = "spending" | "revenue";
+type AccountMode = "general" | "special";
 
 /** パスの itemId 配列を新しい BudgetYear のツリーで辿り直す。
  *  途中で存在しない ID があればそこで打ち切る（浅い階層で表示） */
@@ -45,15 +52,19 @@ export default function Home() {
   const [selectedYear, setSelectedYear] = useState<BudgetYear>(budgetData[0]);
   const [dataMode, setDataMode] = useState<DataMode>("budget");
   const [sideMode, setSideMode] = useState<SideMode>("spending");
+  const [accountMode, setAccountMode] = useState<AccountMode>("general");
   const [path, setPath] = useState<BudgetItem[]>([]);
   const [activeTab, setActiveTab] = useState<"drill" | "ranking">("drill");
   // 支払先一覧を表示中の itemId（null = 非表示）
   const [recipientItemId, setRecipientItemId] = useState<string | null>(null);
 
   const isRevenue = sideMode === "revenue";
+  const isSpecial = accountMode === "special";
 
-  // 表示するデータ（歳入 / 歳出予算 / 歳出決算）
-  const activeData: BudgetYear = isRevenue
+  // 表示するデータ（会計区分 → 歳入/歳出 → 予算/決算）
+  const activeData: BudgetYear = isSpecial
+    ? (getSpecialYear(SPECIAL_LATEST_YEAR, sideMode) as BudgetYear)
+    : isRevenue
     ? (getRevenueYear(selectedYear.year) as BudgetYear)
     : dataMode === "settlement" && hasSettlement(selectedYear.year)
     ? (settlementData[selectedYear.year] as BudgetYear)
@@ -75,21 +86,26 @@ export default function Home() {
     return prev ? flattenAmounts(prev) : null;
   }, [isRevenue, selectedYear.year]);
 
-  const prevAmounts = isRevenue
+  // 特別会計は単年度（令和7年度のみ）のため前年比・執行率は非表示
+  const prevAmounts = isSpecial
+    ? null
+    : isRevenue
     ? revenuePrevAmounts
     : getPrevYearAmounts(selectedYear.year, dataMode);
 
   const execRates = useMemo(
     () =>
-      !isRevenue && dataMode === "settlement"
+      !isSpecial && !isRevenue && dataMode === "settlement"
         ? getExecutionRates(selectedYear.year)
         : null,
-    [isRevenue, selectedYear.year, dataMode]
+    [isSpecial, isRevenue, selectedYear.year, dataMode]
   );
   // 現在表示中の階層の前年比
   const prevYearRevenue = isRevenue ? getRevenueYear(selectedYear.year - 1) : null;
   const prevTotal =
-    path.length === 0
+    isSpecial
+      ? null
+      : path.length === 0
       ? isRevenue
         ? prevYearRevenue?.total ?? null
         : getPrevYearTotal(selectedYear.year, dataMode)
@@ -140,12 +156,25 @@ export default function Home() {
     if (mode === "revenue") setDataMode("budget");
   };
 
-  const sourceLabel = isRevenue
+  const handleAccountChange = (mode: AccountMode) => {
+    // 一般会計↔特別会計は item ID 体系が異なるためパスをリセット
+    setAccountMode(mode);
+    setPath([]);
+    setRecipientItemId(null);
+    setDataMode("budget"); // 特別会計は当初予算のみ
+  };
+
+  const accountLabel = isSpecial ? "特別会計" : "一般会計";
+  const sourceLabel = isSpecial
+    ? "特別会計ガイドブック"
+    : isRevenue
     ? "予算書（歳入）"
     : dataMode === "settlement"
     ? "決算書"
     : "予算書";
-  const totalLabel = isRevenue
+  const totalLabel = isSpecial
+    ? `特別会計${isRevenue ? "歳入" : "歳出"}総額（粗計）`
+    : isRevenue
     ? "一般会計歳入予算合計"
     : dataMode === "settlement"
     ? "一般会計歳出決算額"
@@ -197,6 +226,30 @@ export default function Home() {
               <Info size={14} />
               <span>このサイトについて</span>
             </Link>
+            {/* 会計区分 切替（一般会計 / 特別会計） */}
+            <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-xl p-1">
+              <button
+                onClick={() => handleAccountChange("general")}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                  !isSpecial
+                    ? "bg-[#1a365d] text-white shadow-sm"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                一般会計
+              </button>
+              <button
+                onClick={() => handleAccountChange("special")}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                  isSpecial
+                    ? "bg-amber-600 text-white shadow-sm"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                特別会計
+              </button>
+            </div>
+
             {/* 歳出/歳入 切替 */}
             <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-xl p-1">
               <button
@@ -223,13 +276,19 @@ export default function Home() {
               </button>
             </div>
 
-            {/* 予算/決算 切替（歳入時は無効表示にして位置を固定） */}
+            {/* 予算/決算 切替（歳入・特別会計時は無効表示にして位置を固定） */}
             <div
               className={`flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-xl p-1 transition-opacity ${
-                isRevenue ? "opacity-40 pointer-events-none" : ""
+                isRevenue || isSpecial ? "opacity-40 pointer-events-none" : ""
               }`}
-              aria-disabled={isRevenue}
-              title={isRevenue ? "歳入は当初予算のみ表示できます" : undefined}
+              aria-disabled={isRevenue || isSpecial}
+              title={
+                isSpecial
+                  ? "特別会計は当初予算のみ表示できます"
+                  : isRevenue
+                  ? "歳入は当初予算のみ表示できます"
+                  : undefined
+              }
             >
               <button
                 onClick={() => handleModeChange("budget")}
@@ -261,21 +320,32 @@ export default function Home() {
               </button>
             </div>
 
-            {/* 年度セレクター */}
-            <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-xl p-1">
-              {[...budgetData].reverse().map((bd) => (
-                <button
-                  key={bd.year}
-                  onClick={() => handleYearChange(bd)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                    selectedYear.year === bd.year
-                      ? "bg-[#1a365d] text-white shadow-sm"
-                      : "text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  {bd.label}
-                </button>
-              ))}
+            {/* 年度セレクター（特別会計は令和7年度のみのため無効表示） */}
+            <div
+              className={`flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-xl p-1 transition-opacity ${
+                isSpecial ? "opacity-40 pointer-events-none" : ""
+              }`}
+              aria-disabled={isSpecial}
+              title={isSpecial ? "特別会計は令和7年度のみ表示できます" : undefined}
+            >
+              {[...budgetData].reverse().map((bd) => {
+                const active = isSpecial
+                  ? bd.year === SPECIAL_LATEST_YEAR
+                  : selectedYear.year === bd.year;
+                return (
+                  <button
+                    key={bd.year}
+                    onClick={() => handleYearChange(bd)}
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                      active
+                        ? "bg-[#1a365d] text-white shadow-sm"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {bd.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -295,8 +365,8 @@ export default function Home() {
       </header>
 
       <div className="max-w-7xl mx-auto px-4 pt-6 pb-12">
-        {/* 決算未公開バナー（歳出時のみ） */}
-        {!isRevenue && dataMode === "budget" && !settlementAvailable && (
+        {/* 決算未公開バナー（一般会計・歳出時のみ） */}
+        {!isSpecial && !isRevenue && dataMode === "budget" && !settlementAvailable && (
           <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 mb-4 text-xs text-amber-700">
             <Clock size={13} />
             <span>
@@ -306,13 +376,29 @@ export default function Home() {
           </div>
         )}
 
-        {/* 歳入の説明バナー */}
-        {isRevenue && (
+        {/* 歳入の説明バナー（一般会計） */}
+        {!isSpecial && isRevenue && (
           <div className="flex items-start gap-2 bg-teal-50 border border-teal-200 rounded-xl px-4 py-2.5 mb-4 text-xs text-teal-700">
             <Info size={13} className="mt-0.5 shrink-0" />
             <span>
               「税金の出どころ」＝一般会計の歳入です。歳入総額は歳出総額と一致します。
               約4分の1が公債金（借金）で賄われている点にご注目ください。
+            </span>
+          </div>
+        )}
+
+        {/* 特別会計の説明バナー */}
+        {isSpecial && (
+          <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 mb-4 text-xs text-amber-800 leading-relaxed">
+            <Info size={13} className="mt-0.5 shrink-0" />
+            <span>
+              特別会計（令和7年度当初予算・14会計）の会計別の
+              {isRevenue ? "歳入" : "歳出"}総額です。この「総額（粗計）」には会計間の
+              繰入れや国債整理基金の借換えなど重複が多く含まれ、重複を除いた純計は
+              {isRevenue
+                ? `歳入${formatAmount(specialNet.revenue)}`
+                : `歳出${formatAmount(specialNet.spending)}`}
+              です。
             </span>
           </div>
         )}
@@ -347,14 +433,18 @@ export default function Home() {
             <div className="flex items-center gap-2 mb-4">
               <span
                 className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                  isRevenue
+                  isSpecial
+                    ? "bg-amber-50 text-amber-700 border border-amber-200"
+                    : isRevenue
                     ? "bg-teal-50 text-teal-700 border border-teal-200"
                     : dataMode === "settlement"
                     ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                     : "bg-indigo-50 text-indigo-700 border border-indigo-200"
                 }`}
               >
-                {isRevenue
+                {isSpecial
+                  ? `特別会計・${isRevenue ? "歳入" : "歳出"}（当初予算）`
+                  : isRevenue
                   ? "歳入（当初予算）"
                   : dataMode === "settlement"
                   ? "決算（確定値）"
@@ -392,14 +482,14 @@ export default function Home() {
                   )}
                 </div>
                 <p className="text-sm text-slate-500 mt-1">
-                  {path.length === 0 && (
+                  {activeData.label} {totalLabel}
+                  {!isSpecial && (
                     <>
-                      {activeData.label} {totalLabel}
                       <span className="mx-2 text-slate-300">|</span>
+                      国民1人あたり{" "}
+                      {formatPerCapita(perCapitaYen(currentTotal, selectedYear.year))}
                     </>
                   )}
-                  国民1人あたり{" "}
-                  {formatPerCapita(perCapitaYen(currentTotal, selectedYear.year))}
                 </p>
               </div>
 
@@ -435,7 +525,8 @@ export default function Home() {
                 onSelect={handleSelect}
                 prevAmounts={prevAmounts}
                 execRates={execRates}
-                year={selectedYear.year}
+                year={isSpecial ? undefined : selectedYear.year}
+                hideDetailLink={isSpecial}
               />
             ) : (
               <div className="flex flex-col items-center justify-center py-16 text-slate-400">
@@ -444,14 +535,37 @@ export default function Home() {
               </div>
             )}
 
+            {/* 特別会計・歳出：純計の性質別内訳（参考） */}
+            {isSpecial && !isRevenue && (
+              <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                <p className="text-xs font-semibold text-slate-700 mb-2">
+                  重複を除いた歳出純計 {formatAmount(specialNet.spending)} の内訳（性質別）
+                </p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {specialNetSpendingBreakdown.map((b) => (
+                    <span key={b.label} className="text-xs text-slate-500">
+                      {b.label}{" "}
+                      <span className="font-mono text-slate-700">{formatAmount(b.amount)}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {!recipientItemId && (
               <p className="text-xs text-slate-400 mt-5 text-right">
-                ▶ のある項目はクリックでさらに内訳へ
-                {!isRevenue && (
+                {isSpecial ? (
+                  <>項目にカーソルを合わせると会計の説明を表示</>
+                ) : (
                   <>
-                    &nbsp;|&nbsp;
-                    <List size={11} className="inline mb-0.5 mx-1" />
-                    のある項目は支払先一覧へ
+                    ▶ のある項目はクリックでさらに内訳へ
+                    {!isRevenue && (
+                      <>
+                        &nbsp;|&nbsp;
+                        <List size={11} className="inline mb-0.5 mx-1" />
+                        のある項目は支払先一覧へ
+                      </>
+                    )}
                   </>
                 )}
                 &nbsp;|&nbsp; 出典: 財務省「{activeData.label}{sourceLabel}」

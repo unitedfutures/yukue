@@ -25,6 +25,8 @@ interface Props {
   execRates?: Map<string, number> | null;
   /** 1人あたり換算に使う年度 */
   year?: number;
+  /** 項目詳細ページ（/items）へのリンクを隠す（特別会計など項目ページがない場合） */
+  hideDetailLink?: boolean;
 }
 
 function YoyBadge({ current, prev }: { current: number; prev: number | undefined }) {
@@ -79,6 +81,7 @@ export default function BudgetChart({
   prevAmounts = null,
   execRates = null,
   year,
+  hideDetailLink = false,
 }: Props) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [descItem, setDescItem] = useState<BudgetItem | null>(null);
@@ -226,12 +229,14 @@ export default function BudgetChart({
                 {getDesc(descItem)}
               </p>
               <div className="flex items-center gap-4 mt-2">
-                <Link
-                  href={`/items/${descItem.id}`}
-                  className="inline-flex items-center gap-1 text-xs text-emerald-600 hover:text-emerald-800 underline underline-offset-2 transition-colors"
-                >
-                  詳細ページへ
-                </Link>
+                {!hideDetailLink && (
+                  <Link
+                    href={`/items/${descItem.id}`}
+                    className="inline-flex items-center gap-1 text-xs text-emerald-600 hover:text-emerald-800 underline underline-offset-2 transition-colors"
+                  >
+                    詳細ページへ
+                  </Link>
+                )}
                 {getSourceUrl(descItem) && (
                   <a
                     href={getSourceUrl(descItem)!}

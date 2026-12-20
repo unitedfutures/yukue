@@ -399,6 +399,36 @@ export const itemDescriptions: Record<string, string> = {
     "社会保障費など、建設国債の対象とならない歳出を賄うために発行する国債。いわゆる「赤字国債」。本来は財政法で禁止されており、毎年度の特例法で発行を認めている。公債金の大部分を占める。",
   "rev-bond-kensetsu":
     "道路・港湾・公共施設など、後世に残る社会資本（インフラ）の整備費を賄うために発行する国債。財政法で発行が認められており、将来世代も便益を受けるという考えに基づく。",
+
+  // ── 特別会計（令和7年度当初予算・会計別） ──
+  "sa-kokusai-seiri":
+    "国の借金（国債）を一括管理し、その償還と利払いを行う会計。満期国債の借換え（借換債の発行・償還）が巨額で、特別会計歳出総額の過半を占める。会計間の重複の最大要因でもある。",
+  "sa-nenkin":
+    "厚生年金・国民年金・健康保険などの保険料を受け入れ、年金や医療の給付を行う会計。保険料収入（約50兆円）と一般会計からの繰入れ（約13兆円）を財源に、社会保障給付を支える。",
+  "sa-kofuzei":
+    "国税の一定割合などを受け入れ、地方交付税・地方譲与税として地方公共団体に配分する会計。国から地方へ資金を橋渡しする役割を担う。",
+  "sa-zaito":
+    "国の信用で資金を調達し、政策金融機関や独立行政法人などへ長期・低利で融資する「第二の予算」。財政融資資金の運用を行う会計。",
+  "sa-energy":
+    "電源開発促進税・石油石炭税などを財源に、再生可能エネルギー・省エネ、電源立地対策、原子力の安全対策などを行う会計。半導体・AI関連の勘定も新設された。",
+  "sa-roudou":
+    "労働者と事業主が納める労働保険料を受け入れ、失業給付（雇用勘定）や労災保険の給付（労災勘定）を行う会計。",
+  "sa-kodomo":
+    "令和7年度に新設された会計。児童手当や子育て支援、育児休業給付などの子ども・子育て施策の財源を一元的に管理する。",
+  "sa-gaikoku":
+    "政府が保有する外貨資産と、その調達のための政府短期証券を管理する会計。為替介入の原資となり、保有外貨の運用収益が生じる。",
+  "sa-shokuryo":
+    "食料の安定供給を支える会計。米や麦などの買入・売渡、農業経営安定対策、漁業・農業の共済再保険などを扱う。",
+  "sa-fukko":
+    "復興特別税や復興債を財源に、東日本大震災からの復興事業（インフラ復旧・被災者支援等）を行う会計。",
+  "sa-jidosha":
+    "自動車重量税の一部や自賠責保険の運用益などを財源に、交通安全対策や自動車事故被害者の救済を行う会計。",
+  "sa-ringya":
+    "旧・国有林野事業から引き継いだ債務（借入金）を管理・返済するための経過的な会計。",
+  "sa-tokkyo":
+    "特許・商標などの出願・登録手数料を財源に、特許庁の審査・登録業務を行う会計。",
+  "sa-jishin":
+    "地震保険について、民間保険会社だけでは負いきれない巨大リスクを政府が再保険として引き受ける会計。",
 };
 
 /**
@@ -594,4 +624,20 @@ export const itemSourceUrls: Record<string, string> = {
   "rev-bond": "https://www.mof.go.jp/jgbs/index.html",
   "rev-bond-tokurei": "https://www.mof.go.jp/jgbs/reference/appendix/index.html",
   "rev-bond-kensetsu": "https://www.mof.go.jp/jgbs/reference/appendix/index.html",
+
+  // ── 特別会計 ──
+  "sa-kokusai-seiri": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-nenkin": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-kofuzei": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-zaito": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-energy": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-roudou": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-kodomo": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-gaikoku": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-shokuryo": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-fukko": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-jidosha": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-ringya": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-tokkyo": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
+  "sa-jishin": "https://www.mof.go.jp/policy/budget/topics/special_account/fy2025/index.html",
 };
