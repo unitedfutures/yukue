@@ -399,6 +399,17 @@ export default function Home() {
                 ? `歳入${formatAmount(specialNet.revenue)}`
                 : `歳出${formatAmount(specialNet.spending)}`}
               です。
+              <br />
+              なお特別会計は一般会計と違い歳入総額と歳出総額が一致しません（剰余金が
+              一般会計への繰入れ・積立金・翌年度繰越になるため）。
+              くわしくは
+              <Link
+                href="/guide/special-account"
+                className="underline font-medium hover:text-amber-900"
+              >
+                解説コラム
+              </Link>
+              をご覧ください。
             </span>
           </div>
         )}
