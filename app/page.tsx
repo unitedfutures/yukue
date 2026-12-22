@@ -7,8 +7,9 @@ import { revenueData, getRevenueYear } from "@/data/revenue";
 import {
   getSpecialYear,
   SPECIAL_LATEST_YEAR,
-  specialNet,
-  specialNetSpendingBreakdown,
+  hasSpecial,
+  getSpecialNet,
+  getSpecialNetSpendingBreakdown,
 } from "@/data/special-account";
 import { recipientGroups, hasRecipients } from "@/data/recipients";
 import {
@@ -63,7 +64,8 @@ export default function Home() {
 
   // 表示するデータ（会計区分 → 歳入/歳出 → 予算/決算）
   const activeData: BudgetYear = isSpecial
-    ? (getSpecialYear(SPECIAL_LATEST_YEAR, sideMode) as BudgetYear)
+    ? ((getSpecialYear(selectedYear.year, sideMode) ??
+        getSpecialYear(SPECIAL_LATEST_YEAR, sideMode)) as BudgetYear)
     : isRevenue
     ? (getRevenueYear(selectedYear.year) as BudgetYear)
     : dataMode === "settlement" && hasSettlement(selectedYear.year)
@@ -129,6 +131,13 @@ export default function Home() {
   };
 
   const handleYearChange = (year: BudgetYear) => {
+    // 特別会計は会計別の単層構造のため、年度変更時はパスをリセット
+    if (isSpecial) {
+      setSelectedYear(year);
+      setPath([]);
+      setRecipientItemId(null);
+      return;
+    }
     // 現在のパスを新しい年度のツリーで辿り直す
     const idPath = path.map((item) => item.id);
     const newPath = resolvePath(year, idPath);
@@ -162,6 +171,11 @@ export default function Home() {
     setPath([]);
     setRecipientItemId(null);
     setDataMode("budget"); // 特別会計は当初予算のみ
+    // 特別会計データのない年度（令和8年度など）を選択中なら最新の特別会計年度へ
+    if (mode === "special" && !hasSpecial(selectedYear.year)) {
+      const latest = budgetData.find((b) => b.year === SPECIAL_LATEST_YEAR);
+      if (latest) setSelectedYear(latest);
+    }
   };
 
   const accountLabel = isSpecial ? "特別会計" : "一般会計";
@@ -320,24 +334,25 @@ export default function Home() {
               </button>
             </div>
 
-            {/* 年度セレクター（特別会計は令和7年度のみのため無効表示） */}
-            <div
-              className={`flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-xl p-1 transition-opacity ${
-                isSpecial ? "opacity-40 pointer-events-none" : ""
-              }`}
-              aria-disabled={isSpecial}
-              title={isSpecial ? "特別会計は令和7年度のみ表示できます" : undefined}
-            >
+            {/* 年度セレクター（特別会計は会計別データのある年度のみ選択可） */}
+            <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-xl p-1">
               {[...budgetData].reverse().map((bd) => {
-                const active = isSpecial
-                  ? bd.year === SPECIAL_LATEST_YEAR
-                  : selectedYear.year === bd.year;
+                const unavailable = isSpecial && !hasSpecial(bd.year);
+                const active = !unavailable && selectedYear.year === bd.year;
                 return (
                   <button
                     key={bd.year}
-                    onClick={() => handleYearChange(bd)}
+                    onClick={() => !unavailable && handleYearChange(bd)}
+                    disabled={unavailable}
+                    title={
+                      unavailable
+                        ? "この年度の特別会計（会計別）データは未公表です"
+                        : undefined
+                    }
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                      active
+                      unavailable
+                        ? "text-slate-300 cursor-not-allowed"
+                        : active
                         ? "bg-[#1a365d] text-white shadow-sm"
                         : "text-slate-500 hover:text-slate-800"
                     }`}
@@ -392,12 +407,12 @@ export default function Home() {
           <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 mb-4 text-xs text-amber-800 leading-relaxed">
             <Info size={13} className="mt-0.5 shrink-0" />
             <span>
-              特別会計（令和7年度当初予算・14会計）の会計別の
+              特別会計（{activeData.label}当初予算・{activeData.items.length}会計）の会計別の
               {isRevenue ? "歳入" : "歳出"}総額です。この「総額（粗計）」には会計間の
               繰入れや国債整理基金の借換えなど重複が多く含まれ、重複を除いた純計は
               {isRevenue
-                ? `歳入${formatAmount(specialNet.revenue)}`
-                : `歳出${formatAmount(specialNet.spending)}`}
+                ? `歳入${formatAmount(getSpecialNet(activeData.year).revenue)}`
+                : `歳出${formatAmount(getSpecialNet(activeData.year).spending)}`}
               です。
               <br />
               なお特別会計は一般会計と違い歳入総額と歳出総額が一致しません（剰余金が
@@ -550,10 +565,10 @@ export default function Home() {
             {isSpecial && !isRevenue && (
               <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
                 <p className="text-xs font-semibold text-slate-700 mb-2">
-                  重複を除いた歳出純計 {formatAmount(specialNet.spending)} の内訳（性質別）
+                  重複を除いた歳出純計 {formatAmount(getSpecialNet(activeData.year).spending)} の内訳（性質別）
                 </p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
-                  {specialNetSpendingBreakdown.map((b) => (
+                  {getSpecialNetSpendingBreakdown(activeData.year).map((b) => (
                     <span key={b.label} className="text-xs text-slate-500">
                       {b.label}{" "}
                       <span className="font-mono text-slate-700">{formatAmount(b.amount)}</span>
